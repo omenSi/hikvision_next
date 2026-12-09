@@ -136,5 +136,20 @@
         "name": "{camera} Snapshot"
       }
     }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Encrypted video",
+        "description": "If stream encryption is enabled on the device, enter its verification code (on the device label, or in the device web interface under Network > Advanced > Platform Access (Hik-Connect)). The video is then decrypted on this Home Assistant host, by a relay that only Home Assistant can reach.\n\nVerification code is currently: {status}.",
+        "data": {
+          "stream_verification_code": "Verification code (leave empty to keep the current one)",
+          "remove_verification_code": "Remove the stored verification code"
+        }
+      }
+    },
+    "error": {
+      "invalid_verification_code": "The verification code must be 1 to 16 characters, without spaces"
+    }
   }
 }

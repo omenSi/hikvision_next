@@ -31,7 +31,9 @@ from .isapi import (
     ISAPIForbiddenError,
     ISAPIUnauthorizedError,
 )
+from .isapi import CameraStreamInfo
 from .isapi.const import EVENT_IO
+from .rtsp_relay import EncryptedStreamRelay
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -65,6 +67,31 @@ class HikvisionDevice(ISAPIClient):
 
         self.events_info: list[EventInfo] = []
         self.root_device_id: str | None = None
+        self.stream_relay: EncryptedStreamRelay | None = None
+
+    async def start_stream_relay(self, verification_code: str) -> None:
+        """Start the local relay that decrypts stream-encrypted video."""
+        relay = EncryptedStreamRelay(
+            self.device_info.ip_address,
+            self.protocols.rtsp_port,
+            self.username,
+            self.password,
+            verification_code,
+        )
+        await relay.start()
+        self.stream_relay = relay
+
+    async def stop_stream_relay(self) -> None:
+        """Stop the stream decryption relay."""
+        if self.stream_relay:
+            await self.stream_relay.stop()
+            self.stream_relay = None
+
+    def get_stream_source(self, stream: CameraStreamInfo) -> str:
+        """Get stream source, through the decryption relay when it runs."""
+        if self.stream_relay:
+            return self.stream_relay.url(f"/Streaming/channels/{stream.id}")
+        return super().get_stream_source(stream)
 
     async def init_coordinators(self):
         """Initialize coordinators."""

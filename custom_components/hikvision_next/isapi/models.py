@@ -104,6 +104,7 @@ class CapabilitiesInfo:
     support_alarm_server: bool = False
     support_channel_zero: bool = False
     support_event_mutex_checking: bool = False
+    stream_encryption: bool = False  # Hik-Connect stream encryption, RTSP video can't be decoded
     input_ports: int = 0
     output_ports: int = 0
 

@@ -18,7 +18,7 @@ from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.typing import ConfigType
 
-from .const import DOMAIN
+from .const import CONF_STREAM_VERIFICATION_CODE, DOMAIN
 from .hikvision_device import HikvisionDevice
 from .isapi import ISAPIUnauthorizedError
 from .notifications import EventNotificationsView
@@ -65,6 +65,16 @@ async def async_setup_entry(hass: HomeAssistant, entry: HikvisionConfigEntry) ->
     entry.runtime_data = device
 
     await device.init_coordinators()
+
+    if code := entry.options.get(CONF_STREAM_VERIFICATION_CODE):
+        await device.start_stream_relay(code)
+        entry.async_on_unload(device.stop_stream_relay)
+    elif device.capabilities.stream_encryption:
+        _LOGGER.warning(
+            "%s has stream encryption enabled. Enter its verification code in the integration "
+            "options for live video, until then cameras show snapshots",
+            device.device_info.name,
+        )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
