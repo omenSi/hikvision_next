@@ -11,6 +11,8 @@ DOMAIN: Final = "hikvision_next"
 RTSP_PORT_FORCED: Final = "rtsp_port_forced"
 CONF_SET_ALARM_SERVER: Final = "set_alarm_server"
 CONF_ALARM_SERVER_HOST: Final = "alarm_server"
+CONF_STREAM_VERIFICATION_CODE: Final = "stream_verification_code"
+CONF_REMOVE_VERIFICATION_CODE: Final = "remove_verification_code"
 ALARM_SERVER_PATH = "/api/hikvision"
 
 EVENTS_COORDINATOR: Final = "events"

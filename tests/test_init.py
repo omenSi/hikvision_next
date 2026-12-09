@@ -6,7 +6,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
 from custom_components.hikvision_next import async_migrate_entry
 from custom_components.hikvision_next.const import DOMAIN
-from custom_components.hikvision_next.hikvision_device import HikvisionDevice
+from custom_components.hikvision_next.hikvision_device import HikvisionDevice, device_info_as_dict
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from homeassistant.config_entries import ConfigEntryState
 
@@ -200,9 +200,9 @@ async def test_device_info_without_deprecated_via_device(
 
     device: HikvisionDevice = init_integration.runtime_data
 
-    assert "via_device" not in device.hass_device_info()
+    assert "via_device" not in device_info_as_dict(device.hass_device_info())
     for camera in device.cameras:
-        assert "via_device" not in device.hass_device_info(camera.id)
+        assert "via_device" not in device_info_as_dict(device.hass_device_info(camera.id))
 
 
 @pytest.mark.parametrize(
@@ -247,7 +247,7 @@ async def test_ip_camera_device_is_not_linked(hass: HomeAssistant, init_integrat
     device_registry = dr.async_get(hass)
 
     for camera in device.cameras:
-        assert "via_device_id" not in device.hass_device_info(camera.id)
+        assert "via_device_id" not in device_info_as_dict(device.hass_device_info(camera.id))
 
     for device_entry in dr.async_entries_for_config_entry(device_registry, entry.entry_id):
         assert device_entry.via_device_id is None
@@ -264,7 +264,7 @@ async def test_camera_is_not_its_own_via_device(hass: HomeAssistant, init_integr
     camera = device.cameras[0]
     camera.serial_no = device.device_info.serial_no
 
-    assert "via_device_id" not in device.hass_device_info(camera.id)
+    assert "via_device_id" not in device_info_as_dict(device.hass_device_info(camera.id))
 
 
 async def test_migrate_entry_from_version_1(hass: HomeAssistant) -> None:

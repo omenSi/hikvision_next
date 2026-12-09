@@ -53,6 +53,11 @@ class HikvisionCamera(Camera):
         self.entity_id = f"camera.{self.unique_id}"
         self.device = device
         self.stream_info = stream_info
+        if device.capabilities.stream_encryption and not device.stream_relay:
+            # Without the verification code the video can't be decrypted, Home Assistant's
+            # stream worker fails on it and marks the camera unavailable. Without the STREAM
+            # feature the frontend shows an MJPEG stream of snapshots, which are not encrypted.
+            self._attr_supported_features = CameraEntityFeature(0)
 
     async def stream_source(self) -> str | None:
         """Return the source of the stream."""

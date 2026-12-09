@@ -124,6 +124,8 @@ class ISAPIClient:
         self.capabilities.input_ports = int(deep_get(capabilities, "SysCap.IOCap.IOInputPortNums", 0))
         self.capabilities.output_ports = int(deep_get(capabilities, "SysCap.IOCap.IOOutputPortNums", 0))
         self.capabilities.support_alarm_server = bool(await self.get_alarm_server())
+        with suppress(Exception):
+            self.capabilities.stream_encryption = await self.get_stream_encryption()
 
         # Set if NVR based on whether more than 1 supported IP or analog cameras
         # Single IP camera will show 0 supported devices in total
@@ -138,6 +140,21 @@ class ISAPIClient:
 
         with suppress(Exception):
             self.storage = await self.get_storage_devices()
+
+    async def get_stream_encryption(self) -> bool:
+        """Return True if Hik-Connect stream encryption is enabled.
+
+        The device then AES-encrypts the parameter sets and keyframes of its RTSP
+        video, which no player outside Hikvision's own apps can decode.
+        The response is not logged, it can contain the verification code that is
+        the encryption key.
+        """
+        response = await self.request(GET, "System/Network/EZVIZ", log_response=False)
+        ezviz = response.get("EZVIZ", {}) if isinstance(response, dict) else {}
+        value = ezviz.get("streamEncrypteEnabled", "false")
+        if isinstance(value, dict):  # tag with attributes, e.g. @opt
+            value = value.get("#text", "false")
+        return str_to_bool(str(value))
 
     async def get_cameras(self):
         """Get camera objects for all connected cameras."""
@@ -900,6 +917,7 @@ class ISAPIClient:
         data: str = None,
         *,
         use_forbidden_cache: bool = True,
+        log_response: bool = True,
     ) -> Any:
         """Send ISAPI request and log response, returns {} if request fails."""
         full_url = self.get_isapi_url(url)
@@ -914,7 +932,7 @@ class ISAPIClient:
                 method,
                 full_url,
                 auth=self._auth_method,
-                data=data,
+                content=data,  # raw XML/JSON text; data= is deprecated for that in httpx
                 timeout=self.timeout,
             )
             response.raise_for_status()
@@ -923,7 +941,8 @@ class ISAPIClient:
             _LOGGER.debug("--- [%s] %s", method, full_url)
             if data:
                 _LOGGER.debug(">>> payload:\n%s", data)
-            _LOGGER.debug("\n%s", result)
+            if log_response:
+                _LOGGER.debug("\n%s", result)
         except HTTPStatusError as ex:
             _LOGGER.info("--- [%s] %s\n%s", method, full_url, ex)
             if ex.response.status_code == HTTPStatus.UNAUTHORIZED:

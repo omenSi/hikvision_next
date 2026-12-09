@@ -14,18 +14,24 @@ from homeassistant.config_entries import (
     SOURCE_RECONFIGURE,
     ConfigFlow,
     ConfigFlowResult,
+    OptionsFlowWithReload,
 )
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME, CONF_VERIFY_SSL
+from homeassistant.core import callback
+from homeassistant.helpers.selector import TextSelector, TextSelectorConfig, TextSelectorType
 
 from . import HikvisionConfigEntry
 from .const import (
     CONF_ALARM_SERVER_HOST,
     CONF_SET_ALARM_SERVER,
+    CONF_REMOVE_VERIFICATION_CODE,
+    CONF_STREAM_VERIFICATION_CODE,
     DOMAIN,
     RTSP_PORT_FORCED,
 )
 from .hikvision_device import HikvisionDevice
 from .isapi import ISAPIForbiddenError, ISAPIUnauthorizedError
+from .rtsp_relay import verification_code_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,6 +41,12 @@ class HikvisionConfigFlow(ConfigFlow, domain=DOMAIN):
 
     VERSION = 3
     _entry: HikvisionConfigEntry
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: HikvisionConfigEntry) -> HikvisionOptionsFlow:
+        """Get the options flow for this handler."""
+        return HikvisionOptionsFlow()
 
     async def get_schema(self, user_input: dict[str, Any]):
         """Get schema with suggested values."""
@@ -114,3 +126,46 @@ class HikvisionConfigFlow(ConfigFlow, domain=DOMAIN):
         """Perform reauth upon an authorization error."""
         self._entry = self._get_reauth_entry()
         return await self.async_step_user()
+
+
+class HikvisionOptionsFlow(OptionsFlowWithReload):
+    """Handle integration options."""
+
+    async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Manage the options."""
+        errors = {}
+        if user_input is not None:
+            options = dict(self.config_entry.options)
+            code = (user_input.get(CONF_STREAM_VERIFICATION_CODE) or "").strip()
+            if user_input.get(CONF_REMOVE_VERIFICATION_CODE):
+                options.pop(CONF_STREAM_VERIFICATION_CODE, None)
+                return self.async_create_entry(data=options)
+            if not code:  # keep the stored code
+                return self.async_create_entry(data=options)
+            try:
+                if not code.isprintable() or " " in code:
+                    raise ValueError
+                verification_code_key(code)
+            except ValueError:
+                errors[CONF_STREAM_VERIFICATION_CODE] = "invalid_verification_code"
+            else:
+                options[CONF_STREAM_VERIFICATION_CODE] = code
+                return self.async_create_entry(data=options)
+
+        # the stored code is never sent back to the browser, an empty field keeps it
+        schema = vol.Schema(
+            {
+                vol.Optional(CONF_STREAM_VERIFICATION_CODE): TextSelector(
+                    TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="off")
+                ),
+                vol.Optional(CONF_REMOVE_VERIFICATION_CODE, default=False): bool,
+            }
+        )
+        return self.async_show_form(
+            step_id="init",
+            data_schema=schema,
+            errors=errors,
+            description_placeholders={
+                "status": "set" if self.config_entry.options.get(CONF_STREAM_VERIFICATION_CODE) else "not set"
+            },
+        )
