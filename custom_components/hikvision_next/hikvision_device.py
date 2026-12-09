@@ -38,6 +38,17 @@ from .rtsp_relay import EncryptedStreamRelay
 _LOGGER = logging.getLogger(__name__)
 
 
+def device_info_as_dict(device_info: DeviceInfo) -> dict[str, Any]:
+    """Return the set fields of a device info.
+
+    DeviceInfo is a TypedDict before HA 2026.12 and a dataclass since, whose dict-style
+    use is deprecated and stops working in HA 2027.12.
+    """
+    if as_dict := getattr(device_info, "as_dict", None):
+        return as_dict()
+    return dict(device_info)
+
+
 class HikvisionDevice(ISAPIClient):
     """Hikvision device for Home Assistant integration."""
 
@@ -136,13 +147,13 @@ class HikvisionDevice(ISAPIClient):
 
             is_ip_camera = isinstance(camera_info, IPCamera)
 
-            device_info = DeviceInfo(
-                manufacturer=self.device_info.manufacturer,
-                identifiers={(DOMAIN, camera_info.serial_no)},
-                model=camera_info.model,
-                name=camera_info.name,
-                sw_version=camera_info.firmware if is_ip_camera else "Unknown",
-            )
+            info: dict[str, Any] = {
+                "manufacturer": self.device_info.manufacturer,
+                "identifiers": {(DOMAIN, camera_info.serial_no)},
+                "model": camera_info.model,
+                "name": camera_info.name,
+                "sw_version": camera_info.firmware if is_ip_camera else "Unknown",
+            }
 
             # Nest the camera under the NVR. The deprecated via_device key must be absent,
             # not None - the device registry reports it as soon as it is passed.
@@ -153,9 +164,11 @@ class HikvisionDevice(ISAPIClient):
                 # serial for a channel, see get_cameras() serial number fallbacks.
                 and camera_info.serial_no != self.device_info.serial_no
             ):
-                device_info["via_device_id"] = self.root_device_id
+                info["via_device_id"] = self.root_device_id
 
-            return device_info
+            # Built in one go: since HA 2026.12 DeviceInfo is a dataclass and setting
+            # its items like a dict is deprecated
+            return DeviceInfo(**info)
 
     def get_device_event_capabilities(
         self,
